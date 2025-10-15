@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Demo | RoadGuard AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <!-- Leaflet CSS for map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <style>
+        #map { height: 400px; }
+        .carousel-item { display: none; }
+        .carousel-item.active { display: block; }
+        .risk-meter {
+            height: 20px;
+            background: linear-gradient(to right, #10b981, #f59e0b, #ef4444);
+            border-radius: 10px;
+        }
+        .risk-indicator {
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            transform: translateX(-50%);
+            box-shadow: 0 0 5px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation (same as index.html) -->
+    <nav class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex">
+                    <div class="flex-shrink-0 flex items-center">
+                        <i data-feather="alert-triangle" class="h-8 w-8 text-primary-600"></i>
+                        <span class="ml-2 text-xl font-bold text-gray-900">RoadGuard AI</span>
+                    </div>
+                    <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+                        <a href="index.html" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">Home</a>
+                        <a href="how-it-works.html" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">How It Works</a>
+                        <a href="#" class="border-primary-500 text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">Demo</a>
+                    </div>
+                </div>
+                <div class="hidden sm:ml-6 sm:flex sm:items-center">
+                    <a href="login.html" class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:text-gray-700">Login</a>
+                    <a href="contact.html" class="ml-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">Request Demo</a>
+                </div>
+                <div class="-mr-2 flex items-center sm:hidden">
+                    <button type="button" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500" aria-controls="mobile-menu" aria-expanded="false">
+                        <span class="sr-only">Open main menu</span>
+                        <i data-feather="menu" class="block h-6 w-6"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Demo Header -->
+    <div class="bg-white pt-8 pb-6 px-4 sm:px-6 lg:pt-12 lg:px-8">
+        <div class="max-w-3xl mx-auto text-center">
+            <h1 class="text-3xl font-extrabold text-gray-900 sm:text-4xl">
+                Interactive Dashboard Demo
+            </h1>
+            <p class="mt-4 text-lg text-gray-500">
+                Explore how RoadGuard AI visualizes and predicts haulroad risks.
+            </p>
+        </div>
+    </div>
+
+    <!-- Main Demo Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="bg-white shadow rounded-lg overflow-hidden">
+            <div class="md:flex">
+                <!-- Map Section -->
+                <div class="md:w-2/3 p-4">
+                    <div class="border-b border-gray-200 pb-4">
+                        <h3 class="text-lg font-medium text-gray-900">Haulroad Risk Map</h3>
+                        <p class="mt-1 text-sm text-gray-500">Color-coded by current risk level</p>
+                    </div>
+                    <div id="map" class="mt-4 rounded-md overflow-hidden"></div>
+                    <div class="mt-2 flex gap-2">
+                        <input id="latInput" type="number" step="any" placeholder="Latitude" class="border rounded px-2 py-1 text-sm" style="width:120px;">
+                        <input id="lngInput" type="number" step="any" placeholder="Longitude" class="border rounded px-2 py-1 text-sm" style="width:120px;">
+                        <button onclick="relocateMap()" class="bg-primary-600 hover:bg-primary-700 text-white px-3 py-1 rounded text-sm">Relocate</button>
+                        <button onclick="refreshMap()" class="bg-gray-500 hover:bg-gray-700 text-white px-3 py-1 rounded text-sm">Refresh Map</button>
+                        <button onclick="goToCoordinate()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm">Go To Coordinate</button>
+                    </div>
+                    <div class="mt-4 flex justify-between">
+                        <div class="flex items-center">
+                            <div class="h-4 w-4 rounded-full bg-success-500 mr-2"></div>
+                            <span class="text-sm text-gray-500">Low (0-30%)</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="h-4 w-4 rounded-full bg-warning-500 mr-2"></div>
+                            <span class="text-sm text-gray-500">Medium (31-70%)</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="h-4 w-4 rounded-full bg-danger-500 mr-2"></div>
+                            <span class="text-sm text-gray-500">High (71-100%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Event Log Section -->
+                <div class="md:w-1/3 border-t md:border-t-0 md:border-l border-gray-200 p-4">
+                    <div class="border-b border-gray-200 pb-4">
+                        <h3 class="text-lg font-medium text-gray-900">Recent Detections</h3>
+                        <div class="mt-1 flex justify-between items-center">
+                            <p class="text-sm text-gray-500">Last 24 hours</p>
+                            <button class="text-sm text-primary-600 hover:text-primary-800">View All</button>
+                        </div>
+                    </div>
+                    <div class="mt-4 space-y-4 max-h-96 overflow-y-auto">
+                        <!-- Event Item -->
+                        <div class="border-l-4 border-danger-500 pl-4 py-2">
+                            <div class="flex justify-between">
+                                <span class="text-sm font-medium text-gray-900">Pothole Cluster</span>
+                                <span class="text-xs text-danger-500 bg-danger-50 px-2 py-1 rounded-full">High Risk</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Section B-12 • 15 min ago</p>
+                            <p class="text-xs text-gray-400 mt-1">3.2m diameter • 85% confidence</p>
+                        </div>
+                        <!-- Event Item -->
+                        <div class="border-l-4 border-warning-500 pl-4 py-2">
+                            <div class="flex justify-between">
+                                <span class="text-sm font-medium text-gray-900">Slope Crack</span>
+                                <span class="text-xs text-warning-500 bg-warning-50 px-2 py-1 rounded-full">Medium Risk</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">North Wall • 42 min ago</p>
+                            <p class="text-xs text-gray-400 mt-1">1.8m length • 78% confidence</p>
+                        </div>
+                        <!-- Event Item -->
+                        <div class="border-l-4 border-success-500 pl-4 py-2">
+                            <div class="flex justify-between">
+                                <span class="text-sm font-medium text-gray-900">Surface Erosion</span>
+                                <span class="text-xs text-success-500 bg-success-50 px-2 py-1 rounded-full">Low Risk</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Access Road • 1h 15m ago</p>
+                            <p class="text-xs text-gray-400 mt-1">5.6m² area • 92% confidence</p>
+                        </div>
+                        <!-- Event Item -->
+                        <div class="border-l-4 border-danger-500 pl-4 py-2">
+                            <div class="flex justify-between">
+                                <span class="text-sm font-medium text-gray-900">Rockfall Debris</span>
+                                <span class="text-xs text-danger-500 bg-danger-50 px-2 py-1 rounded-full">High Risk</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Pit Entrance • 2h ago</p>
+                            <p class="text-xs text-gray-400 mt-1">Cleared • 65% confidence</p>
+                        </div>
+                        <!-- Event Item -->
+                        <div class="border-l-4 border-warning-500 pl-4 py-2">
+                            <div class="flex justify-between">
+                                <span class="text-sm font-medium text-gray-900">Rut Formation</span>
+                                <span class="text-xs text-warning-500 bg-warning-50 px-2 py-1 rounded-full">Medium Risk</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Haul Road 3 • 3h 20m ago</p>
+                            <p class="text-xs text-gray-400 mt-1">12m length • 88% confidence</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detection Carousel -->
+            <div class="border-t border-gray-200 p-4">
+                <div class="border-b border-gray-200 pb-4">
+                    <h3 class="text-lg font-medium text-gray-900">Detection Examples</h3>
+                    <p class="mt-1 text-sm text-gray-500">AI-identified hazards with confidence scores</p>
+                </div>
+                <div class="mt-4 relative">
+                    <div class="carousel-item active">
+                        <div class="flex flex-col md:flex-row gap-6">
+                            <div class="md:w-1/3">
+                                <img src="Media\industry1.jpeg" alt="Pothole detection" class="rounded-md shadow-sm w-full h-auto">
+                                <div class="mt-2 text-sm text-gray-700">Pothole Cluster • 85% confidence</div>
+                            </div>
+                            <div class="md:w-1/3">
+                                <img src="Media\industry2.jpeg" alt="Slope crack detection" class="rounded-md shadow-sm w-full h-auto">
+                                <div class="mt-2 text-sm text-gray-700">Slope Crack • 78% confidence</div>
+                            </div>
+                            <div class="md:w-1/3">
+                                <img src="Media\industry3.jpeg" alt="Erosion detection" class="rounded-md shadow-sm w-full h-auto">
+                                <div class="mt-2 text-sm text-gray-700">Surface Erosion • 92% confidence</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carousel-item">
+                        <div class="flex flex-col md:flex-row gap-6">
+                            <div class="md:w-1/3">
+                                <img src="http://static.photos/industry/640x360/4" alt="Rockfall detection" class="rounded-md shadow-sm w-full h-auto">
+                                <div class="mt-2 text-sm text-gray-700">Rockfall Debris • 65% confidence</div>
+                            </div>
+                            <div class="md:w-1/3">
+                                <img src="http://static.photos/industry/640x360/5" alt="Rut detection" class="rounded-md shadow-sm w-full h-auto">
+                                <div class="mt-2 text-sm text-gray-700">Rut Formation • 88% confidence</div>
+                            </div>
+                            <div class="md:w-1/3">
+                                <img src="http://static.photos/industry/640x360/6" alt="Edge break detection" class="rounded-md shadow-sm w-full h-auto">
+                                <div class="mt-2 text-sm text-gray-700">Edge Break • 73% confidence</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-center mt-4 space-x-2">
+                        <button onclick="showSlide(0)" class="w-3 h-3 rounded-full bg-primary-600 focus:outline-none"></button>
+                        <button onclick="showSlide(1)" class="w-3 h-3 rounded-full bg-gray-300 focus:outline-none"></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Risk Prediction Panel -->
+            <div class="border-t border-gray-200 p-4">
+                <div class="border-b border-gray-200 pb-4">
+                    <h3 class="text-lg font-medium text-gray-900">Risk Prediction Simulator</h3>
+                    <p class="mt-1 text-sm text-gray-500">Adjust parameters to see how they affect risk scores</p>
+                </div>
+                <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Input Controls -->
+                    <div class="space-y-6">
+                        <div>
+                            <label for="rainfall" class="block text-sm font-medium text-gray-700">Rainfall (last 24h)</label>
+                            <div class="mt-1 flex items-center">
+                                <input type="range" id="rainfall" name="rainfall" min="0" max="100" value="25" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                <span id="rainfallValue" class="ml-3 text-sm text-gray-500">25 mm</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="trucks" class="block text-sm font-medium text-gray-700">Truck Count (hourly)</label>
+                            <div class="mt-1 flex items-center">
+                                <input type="range" id="trucks" name="trucks" min="0" max="50" value="12" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                <span id="trucksValue" class="ml-3 text-sm text-gray-500">12 trucks</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="slope" class="block text-sm font-medium text-gray-700">Slope Angle</label>
+                            <div class="mt-1 flex items-center">
+                                <input type="range" id="slope" name="slope" min="0" max="45" value="15" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                <span id="slopeValue" class="ml-3 text-sm text-gray-500">15°</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="material" class="block text-sm font-medium text-gray-700">Material Type</label>
+                            <select id="material" name="material" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm rounded-md">
+                                <option value="0.8">Sandstone (Stable)</option>
+                                <option value="1.0" selected>Shale (Moderate)</option>
+                                <option value="1.3">Gravel (Unstable)</option>
+                                <option value="1.5">Clay (Very Unstable)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Output Display -->
+                    <div class="bg-gray-50 p-4 rounded-md">
+                        <div class="text-center">
+                            <h4 class="text-lg font-medium text-gray-900">Predicted Risk Score</h4>
+                            <div class="mt-4 relative">
+                                <div class="risk-meter"></div>
+                                <div id="riskIndicator" class="risk-indicator" style="left: 25%;"></div>
+                            </div>
+                            <div id="riskPercentage" class="text-4xl font-bold mt-2 text-primary-600">42%</div>
+                            <div id="riskLevel" class="text-sm font-medium text-warning-500">Medium Risk</div>
+                            <div id="recommendation" class="mt-4 text-sm text-gray-700">
+                                Reduce speed limit by 20%. Inspect within 24 hours. Consider temporary diversion for heavy loads.
+                            </div>
+                            <button onclick="showActionPlan()" class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                                View Action Plan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Plan Modal -->
+    <div id="actionPlanModal" class="fixed z-10 inset-0 overflow-y-auto hidden">
+        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+                <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+            </div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+            <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-primary-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i data-feather="alert-triangle" class="h-6 w-6 text-primary-600"></i>
+                        </div>
+                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900" id="modalTitle">Action Plan</h3>
+                            <div class="mt-2">
+                                <div id="modalRiskLevel" class="text-sm font-medium text-warning-500">Medium Risk (42%)</div>
+                                <div class="mt-4 space-y-4">
+                                    <div class="flex items-start">
+                                        <div class="flex-shrink-0">
+                                            <i data-feather="clock" class="h-5 w-5 text-primary-500"></i>
+                                        </div>
+                                        <div class="ml-3">
+                                            <p class="text-sm text-gray-700">Timeframe: Within 24 hours</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <div class="flex-shrink-0">
+                                            <i data-feather="users" class="h-5 w-5 text-primary-500"></i>
+                                        </div>
+                                        <div class="ml-3">
+                                            <p class="text-sm text-gray-700">Team: Routine inspection crew</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <div class="flex-shrink-0">
+                                            <i data-feather="alert-circle" class="h-5 w-5 text-primary-500"></i>
+                                        </div>
+                                        <div class="ml-3">
+                                            <p class="text-sm text-gray-700">Actions: Reduce speed limit by 20%, mark area for inspection</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <div class="flex-shrink-0">
+                                            <i data-feather="phone" class="h-5 w-5 text-primary-500"></i>
+                                        </div>
+                                        <div class="ml-3">
+                                            <p class="text-sm text-gray-700">Contacts: Site Supervisor (John D. - ext. 4521)</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                    <button type="button" onclick="hideActionPlan()" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-primary-600 text-base font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 sm:ml-3 sm:w-auto sm:text-sm">
+                        Close
+                    </button>
+                    <button type="button" onclick="alert('Escalation initiated. Supervisor notified.')" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                        Escalate Issue
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CTA Section -->
+    <div class="bg-primary-700">
+        <div class="max-w-2xl mx-auto text-center py-16 px-4 sm:py-20 sm:px-6 lg:px-8">
+            <h2 class="text-3xl font-extrabold text-white sm:text-4xl">
+                <span class="block">Ready to deploy RoadGuard AI?</span>
+                <span class="block">Get started today.</span>
+            </h2>
+            <a href="contact.html" class="mt-8 w-full inline-flex items-center justify-center px-5 py-3 border border-transparent text-base font-medium rounded-md text-primary-600 bg-white hover:bg-primary-50 sm:w-auto">
+                Contact Sales
+            </a>
+        </div>
+    </div>
+
+    <!-- Footer (same as index.html) -->
+    <footer class="bg-gray-800">
+        <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+            <div class="xl:grid xl:grid-cols-3 xl:gap-8">
+                <div class="space-y-8 xl:col-span-1">
+                    <div class="flex items-center">
+                        <i data-feather="alert-triangle" class="h-8 w-8 text-primary-400"></i>
+                        <span class="ml-2 text-xl font-bold text-white">RoadGuard AI</span>
+                    </div>
+                    <p class="text-gray-300 text-base">
+                        Making haulroads safer through AI-powered risk detection and prevention.
+                    </p>
+                    <div class="flex space-x-6">
+                        <a href="#" class="text-gray-400 hover:text-gray-300">
+                            <i data-feather="twitter"></i>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-gray-300">
+                            <i data-feather="linkedin"></i>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-gray-300">
+                            <i data-feather="github"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="mt-12 grid grid-cols-2 gap-8 xl:mt-0 xl:col-span-2">
+                    <div class="md:grid md:grid-cols-2 md:gap-8">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-300 tracking-wider uppercase">Solutions</h3>
+                            <ul class="mt-4 space-y-4">
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Mining Operations</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Construction Sites</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Municipal Roads</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="mt-12 md:mt-0">
+                            <h3 class="text-sm font-semibold text-gray-300 tracking-wider uppercase">Support</h3>
+                            <ul class="mt-4 space-y-4">
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Documentation</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">API Reference</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Contact Support</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="md:grid md:grid-cols-2 md:gap-8">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-300 tracking-wider uppercase">Company</h3>
+                            <ul class="mt-4 space-y-4">
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">About</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Blog</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Careers</a>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="mt-12 md:mt-0">
+                            <h3 class="text-sm font-semibold text-gray-300 tracking-wider uppercase">Legal</h3>
+                            <ul class="mt-4 space-y-4">
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Privacy</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Terms</a>
+                                </li>
+                                <li>
+                                    <a href="#" class="text-base text-gray-400 hover:text-white">Security</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-12 border-t border-gray-700 pt-8">
+                <p class="text-base text-gray-400 text-center">
+                    &copy; 2023 RoadGuard AI. All rights reserved.
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Leaflet JS for map -->
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // Initialize map
+        // Change coordinates to Gevra Open Cast, Chhattisgarh, India (open-pit mine)
+        const map = L.map('map').setView([22.0176, 82.6134], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Add sample markers
+        const lowRiskMarker = L.circle([22.0176, 82.6134], {
+            color: '#10b981',
+            fillColor: '#10b981',
+            fillOpacity: 0.5,
+            radius: 100
+        }).addTo(map).bindPopup("Access Road<br>Low Risk (22%)");
+
+        const mediumRiskMarker = L.circle([22.0192, 82.6151], {
+            color: '#f59e0b',
+            fillColor: '#f59e0b',
+            fillOpacity: 0.5,
+            radius: 120
+        }).addTo(map).bindPopup("Haul Road 3<br>Medium Risk (58%)");
+
+        const highRiskMarker = L.circle([22.0206, 82.6118], {
+            color: '#ef4444',
+            fillColor: '#ef4444',
+            fillOpacity: 0.5,
+            radius: 150
+        }).addTo(map).bindPopup("Section B-12<br>High Risk (83%)");
+
+        // Remove Open-pit Mine Location marker
+        // const openPitMineMarker = L.marker([22.0176, 82.6134]).addTo(map)
+        //     .bindPopup("Gevra Open Cast Mine<br>Chhattisgarh, India");
+
+        // Carousel functionality
+        function showSlide(index) {
+            const items = document.querySelectorAll('.carousel-item');
+            const buttons = document.querySelectorAll('#carouselControls button');
+            
+            items.forEach(item => item.classList.remove('active'));
+            buttons.forEach(btn => btn.classList.replace('bg-primary-600', 'bg-gray-300'));
+            
+            items[index].classList.add('active');
+            buttons[index].classList.replace('bg-gray-300', 'bg-primary-600');
+        }
+
+        // Risk prediction simulator
+        function updateRiskPrediction() {
+            const rainfall = parseInt(document.getElementById('rainfall').value);
+            const trucks = parseInt(document.getElementById('trucks').value);
+            const slope = parseInt(document.getElementById('slope').value);
+            const material = parseFloat(document.getElementById('material').value);
+            
+            // Update displayed values
+            document.getElementById('rainfallValue').textContent = rainfall + ' mm';
+            document.getElementById('trucksValue').textContent = trucks + ' trucks';
+            document.getElementById('slopeValue').textContent = slope + '°';
+            
+            // Calculate risk score (simplified for demo)
+            let riskScore = (rainfall * 0.3) + (trucks * 0.5) + (slope * 0.8) * material;
+            riskScore = Math.min(Math.max(Math.round(riskScore), 0), 100);
+            
+            // Update UI
+            const indicator = document.getElementById('riskIndicator');
+            indicator.style.left = riskScore + '%';
+            
+            const riskPercentage = document.getElementById('riskPercentage');
+            riskPercentage.textContent = riskScore + '%';
+            
+            const riskLevel = document.getElementById('riskLevel');
+            const recommendation = document.getElementById('recommendation');
+            
+            if (riskScore <= 30) {
+                riskLevel.textContent = 'Low Risk';
+                riskLevel.className = 'text-sm font-medium text-success-500';
+                riskPercentage.className = 'text-4xl font-bold mt-2 text-success-600';
+                recommendation.textContent = 'Continue normal operations. Schedule routine inspection within 7 days.';
+            } else if (riskScore <= 70) {
+                riskLevel.textContent = 'Medium Risk';
+                riskLevel.className = 'text-sm font-medium text-warning-500';
+                riskPercentage.className = 'text-4xl font-bold mt-2 text-warning-600';
+                recommendation.textContent = 'Reduce speed limit by 20%. Inspect within 24 hours. Consider temporary diversion for heavy loads.';
+            } else {
+                riskLevel.textContent = 'High Risk';
+                riskLevel.className = 'text-sm font-medium text-danger-500';
+                riskPercentage.className = 'text-4xl font-bold mt-2 text-danger-600';
+                recommendation.textContent = 'Immediate closure required. Divert all traffic. Emergency repair team dispatched. Supervisor notification sent.';
+            }
+        }
+
+        // Relocate feature
+        function relocateMap() {
+            const lat = parseFloat(document.getElementById('latInput').value);
+            const lng = parseFloat(document.getElementById('lngInput').value);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                map.setView([lat, lng], map.getZoom());
+            } else {
+                alert('Please enter valid latitude and longitude.');
+            }
+        }
+
+        // Refresh map feature
+        function refreshMap() {
+            // Reset to open-pit mine coordinates and zoom
+            map.setView([22.0176, 82.6134], 15);
+        }
+
+        // Go To Coordinate feature
+        function goToCoordinate() {
+            const lat = parseFloat(document.getElementById('latInput').value);
+            const lng = parseFloat(document.getElementById('lngInput').value);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                map.flyTo([lat, lng], 18); // Instantly move and zoom in
+            } else {
+                alert('Please enter valid latitude and longitude.');
+            }
+        }
+
+        // Modal functions
+        function showActionPlan() {
+            document.getElementById('actionPlanModal').classList.remove('hidden');
+            document.getElementById('modalRiskLevel').textContent = 
+                document.getElementById('riskLevel').textContent + ' (' + 
+                document.getElementById('riskPercentage').textContent + ')';
+        }
+
+        function hideActionPlan() {
+            document.getElementById('actionPlanModal').classList.add('hidden');
+        }
+
+        // Initialize event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize carousel
+            showSlide(0);
+            
+            // Set up risk prediction sliders
+            const inputs = ['rainfall', 'trucks', 'slope', 'material'];
+            inputs.forEach(id => {
+                document.getElementById(id).addEventListener('input', updateRiskPrediction);
+            });
+            
+            // Initial calculation
+            updateRiskPrediction();
+            
+            // Initialize feather icons
+            feather.replace();
+            
+            // Initialize animations
+            AOS.init({
+                duration: 800,
+                easing: 'ease-in-out',
+                once: true
+            });
+        });
+    </script>
+</body>
+</html>
